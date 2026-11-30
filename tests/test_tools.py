@@ -44,6 +44,15 @@ class RewriteLinks(unittest.TestCase):
         self.assertEqual(self.rw(s),
                          "```md\n[a](/x)\n```\n`[b](/y)` and [c](/io/z)\n~~~\n[d](/w)\n~~~\n")
 
+    def test_code_span_at_line_start_is_not_a_fence(self):
+        s = "```` ```esm: ```` then [a](/x)\n[b](/y)\n"
+        self.assertEqual(self.rw(s), "```` ```esm: ```` then [a](/io/x)\n[b](/io/y)\n")
+
+    def test_fence_closes_only_on_a_bare_fence(self):
+        # ```lean inside a ``` block, and a shorter ```, do not close a ```` fence.
+        s = "````\n```lean\n[a](/x)\n```\n[b](/y)\n````\n[c](/z)\n"
+        self.assertEqual(self.rw(s), "````\n```lean\n[a](/x)\n```\n[b](/y)\n````\n[c](/io/z)\n")
+
     def test_hugo_ref_shortcodes(self):
         self.assertEqual(self.rw('{{< ref "/components" >}} {{< relref "/tags" >}}'),
                          '{{< ref "/io/components" >}} {{< relref "/tags" >}}')
