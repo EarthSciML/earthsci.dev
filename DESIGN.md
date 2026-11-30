@@ -207,3 +207,48 @@ templates/docs.yml                 the caller workflow a source repo installs
 
 `assemble.py` prefixes every root-relative link with `/<id>`, so a link from one
 project to another must be an absolute URL (`https://earthsci.dev/ast/...`).
+
+## Home page demo
+
+The home page opens on a live example model: the hero is an animation of its
+simulation, and below it the model document is shown as Typst, Markdown and
+`.esm` JSON (all three editable) next to its rendering (the Typst tab as
+Typst pages, the Markdown and `.esm` tabs as HTML).
+
+```
+examples/<id>.typ, <id>.md   the seven examples: self-contained (grid and
+                             discretization rules in the document), the
+                             same narrative in both markups
+data/demo.toml               order, which unknown to animate, colour map,
+                             time span, solver algorithm, legend text
+tools/demo_build.mjs         site build step (after assemble, before hugo)
+static/demo/<id>/            its output (not committed), per domain shape:
+                             <shape>.typ/.md/.esm, <shape>.png (frames),
+                             <shape>-page-N.svg; and meta.json
+static/js/demo/              the page script
+```
+
+`demo_build.mjs` loads EarthSciAST's wasm build from the assembled
+EarthSciAST bundle (`static/ast/wasm/`) under Node. For each example it checks
+that the `.typ` and `.md` parse to the same `.esm`, validates it, solves it
+at each domain shape in `demo.toml` `shapes` (NX:NY of 2:1, 3:2, 1:1 and 2:3,
+each with about the document's default cell count and its cell size; 1-D
+examples only at their own grid), writing for each shape the document at that grid size (the
+authored Typst and Markdown with only the NX/NY defaults changed, each
+checked by parsing it back), the animated unknown's frames as an 8-bit PNG
+atlas, and the
+Typst pages rendered with the `typst` CLI against the `esm` package the same bundle
+ships (`static/ast/typst/`). A broken example fails the site build; a bundle
+without the wasm build skips the demo with a warning.
+
+The page needs no wasm until a reader edits: everything it first shows is
+those static files. It shows the shape closest to the hero's aspect ratio
+(filling it) — the document in the editor is that shape's copy, so the text
+and the animation agree — and switches on resize while unedited. The first edit starts the wasm build in two Web Workers
+(one re-reads the document and prints the other forms; one re-solves, and is
+restarted to cancel a stale run). A re-solve runs the document as edited; if
+the reader changed NX/NY, the domain is drawn whole, centred, at its own
+aspect ratio; and the Typst tab of an edited document is
+compiled with typst.ts, which fetches the `esm` package tarball from
+`/ast/typst/`. The narrative prose is not part of the `.esm`, so a form
+regenerated from an edit of the other one has none.

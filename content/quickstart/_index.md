@@ -1,6 +1,6 @@
 ---
 title: "Quick start"
-description: "Install an EarthSci library and load, check and simulate your first model."
+description: "Install an EarthSciML library and load, check and simulate your first model."
 ---
 
 This page takes you from nothing to a simulated model. It uses

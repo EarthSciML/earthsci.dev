@@ -1,0 +1,170 @@
+# Home page live demo (layouts/index.html, static/js/demo/).
+#
+# The examples are self-contained documents in examples/ (each carries its
+# own grid and discretization rules), written twice with the same narrative:
+# as Typst and as Markdown. tools/demo_build.mjs runs at site build: it
+# checks both read to the same .esm, writes the three forms, solves it with the
+# EarthSciAST wasm build (from the assembled EarthSciAST docs bundle) and
+# writes the animation frames and Typst pages to static/demo/<id>/. The page
+# shows those and loads the wasm build only once a reader edits a document.
+
+[settings]
+# Where the EarthSciAST docs bundle puts its browser assets, relative to the
+# site root, in order of preference: the latest release, then main (`dev`),
+# which has them before any release does. The first root holding `wasm` is
+# used for both.
+ast_roots = ["ast/", "ast/dev/"]
+# EarthSciAST wasm-bindgen glue (ES module, --target web), under that root.
+wasm = "wasm/earthsci_ast.js"
+# The `esm` Typst package (preview/esm/<v>/ and preview/esm-<v>.tar.gz), under that root.
+typst = "typst/"
+# Pre-built demo files (tools/demo_build.mjs), relative to the site root.
+demo = "demo/"
+# Domain shapes (NX:NY) every 2-D example is pre-computed at, so the hero map
+# can match the reader's screen. Each keeps about the document's default
+# number of cells (and its cell size), so only the domain's outline changes.
+# The page loads the shape closest to the hero's; a re-solve after an edit
+# uses that shape too, unless the reader changed NX/NY.
+shapes = ["2x1", "3x2", "1x1", "2x3"]
+# Markdown renderer for the Markdown (and .esm) tabs.
+markdown_it = "https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/+esm"
+# typst.ts (loaded only when the Typst tab is shown).
+typst_ts = "https://cdn.jsdelivr.net/npm/@myriaddreamin/typst.ts@0.6.0/dist/esm/contrib/all-in-one-lite.bundle.js"
+typst_compiler_wasm = "https://cdn.jsdelivr.net/npm/@myriaddreamin/typst-ts-web-compiler@0.6.0/pkg/typst_ts_web_compiler_bg.wasm"
+typst_renderer_wasm = "https://cdn.jsdelivr.net/npm/@myriaddreamin/typst-ts-renderer@0.6.0/pkg/typst_ts_renderer_bg.wasm"
+
+# One table per example, in display order; the first is shown on load.
+#   source    the example's files, without extension: <source>.typ and <source>.md
+#             carry the same narrative and must parse to the same .esm
+#   field     unknown to draw on the hero map
+#   cmap      colour map (see static/js/demo/field.js)
+#   label     legend label;  time_unit/time_scale: how to show t
+#   t_end     simulated span (document's time units); frames: output points
+#   shade     hillshade the field;  contours: number of contour levels (0 = none)
+#   symmetric colour range symmetric about zero (waves, vorticity)
+#   alg       solver algorithm: "erk" (explicit; the 2-D models) or "bdf" (stiff, small)
+#   flip      1-D fields: draw index 1 at the top
+#   shapes    false: pre-compute only the document's own grid (1-D examples)
+
+[[example]]
+id = "landscape"
+title = "Landscape evolution"
+tagline = "Mountains and river networks"
+source = "examples/landscape"
+field = "z"
+cmap = "terrain"
+label = "Elevation, z"
+units = "m"
+time_unit = "kyr"
+time_scale = 0.001
+t_end = 1.5e6
+frames = 61
+alg = "erk"
+shade = true
+contours = 10
+
+[[example]]
+id = "shallow-water"
+title = "Shallow water"
+tagline = "Tsunamis, storm surges and tides"
+source = "examples/shallow-water"
+field = "eta"
+cmap = "diverge"
+symmetric = true
+label = "Sea-surface height, η"
+units = "m"
+time_unit = "min"
+time_scale = 0.016666667
+t_end = 5400.0
+frames = 61
+alg = "erk"
+shade = false
+contours = 0
+
+[[example]]
+id = "qg"
+title = "Quasi-geostrophic flow"
+tagline = "Weather systems and jet streams"
+source = "examples/qg"
+field = "zeta"
+cmap = "diverge"
+symmetric = true
+label = "Relative vorticity, ζ"
+units = "1/s"
+time_unit = "days"
+time_scale = 1.1574074e-5
+t_end = 5.184e6
+frames = 61
+alg = "erk"
+shade = false
+contours = 0
+
+[[example]]
+id = "boussinesq"
+title = "Boussinesq convection"
+tagline = "Mantle convection and atmospheric plumes"
+source = "examples/boussinesq"
+field = "T"
+cmap = "thermal"
+label = "Temperature, T"
+units = "1"
+time_unit = "diffusion times"
+time_scale = 1.0
+t_end = 0.06
+frames = 61
+alg = "erk"
+shade = false
+contours = 0
+
+[[example]]
+id = "shallow-ice"
+title = "Shallow ice"
+tagline = "Glacier and ice-sheet flow"
+source = "examples/shallow-ice"
+field = "H"
+cmap = "ice"
+label = "Ice thickness, H"
+units = "m"
+time_unit = "kyr"
+time_scale = 0.001
+t_end = 25000.0
+frames = 61
+alg = "erk"
+shade = false
+contours = 0
+
+[[example]]
+id = "elastic"
+title = "Elastic waves"
+tagline = "Earthquakes and seismology"
+source = "examples/elastic"
+field = "vz"
+cmap = "seismic"
+symmetric = true
+label = "Vertical velocity, v_z"
+units = "m/s"
+time_unit = "s"
+time_scale = 1.0
+t_end = 7.0
+frames = 61
+alg = "erk"
+shade = false
+contours = 0
+
+[[example]]
+id = "richards"
+shapes = false
+title = "Richards equation"
+tagline = "Groundwater and soil moisture"
+source = "examples/richards"
+field = "theta"
+cmap = "soil"
+label = "Water content, θ"
+units = "1"
+time_unit = "h"
+time_scale = 2.7777778e-4
+t_end = 86400.0
+frames = 61
+alg = "bdf"
+shade = false
+contours = 0

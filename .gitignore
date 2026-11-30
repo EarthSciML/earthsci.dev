@@ -8,6 +8,8 @@ build/*/*/public/
 !/content/quickstart/
 /static/*/
 !/static/css/
+!/static/img/
+!/static/js/
 /data/projects/
 __pycache__/
 /public/

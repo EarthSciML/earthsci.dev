@@ -29,6 +29,7 @@ jobs:
     env:
       HUGO_VERSION: "0.131.0"
       PAGEFIND_VERSION: "1.1.0"
+      TYPST_VERSION: "0.13.1"
     steps:
       - uses: actions/checkout@v4
 
@@ -59,6 +60,23 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.DOCS_FETCH_TOKEN || github.token }}
         run: python tools/assemble.py
+
+      # The home page demo (data/demo.toml, examples/): print, solve and
+      # render every example with the EarthSciAST wasm build that the
+      # assembled EarthSciAST docs bundle carries, so the page needs no wasm
+      # until a reader edits a document. See tools/demo_build.mjs.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Typst
+        run: |
+          curl -sSL "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz" \
+            | tar -xJ --strip-components=1 -C /usr/local/bin typst-x86_64-unknown-linux-musl/typst
+          typst --version
+
+      - name: Build home page demo
+        run: node tools/demo_build.mjs --strict
 
       - name: Install Hugo extended
         run: |

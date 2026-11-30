@@ -1,0 +1,26 @@
+{{/* One level of the sidebar tree. dict: node (a section), page (the
+     current section, whose branch is expanded), depth. */}}
+{{ $node := .node }}
+{{ $page := .page }}
+{{ $depth := .depth }}
+{{ $cap := 40 }}
+{{ $items := slice }}
+{{ range $node.Pages.ByWeight }}
+  {{ if not (findRE `^/[^/]+/(dev|v[0-9][^/]*)/$` .RelPermalink 1) }}{{ $items = $items | append . }}{{ end }}
+{{ end }}
+{{ if $items }}
+<ul>
+  {{ range $i, $p := first $cap $items }}
+    {{ $here := eq $p.RelPermalink $page.RelPermalink }}
+    {{ $open := and $p.IsSection (or $here ($p.IsAncestor $page)) }}
+    <li>
+      {{ $title := or $p.LinkTitle (path.Base (strings.TrimSuffix "/" $p.RelPermalink) | replaceRE "[-_]+" " " | humanize) }}
+      <a href="{{ $p.RelPermalink }}">{{ $title }}</a>
+      {{ if and $open (lt $depth 3) }}{{ partial "doc-tree.html" (dict "node" $p "page" $page "depth" (add $depth 1)) }}{{ end }}
+    </li>
+  {{ end }}
+  {{ if gt (len $items) $cap }}
+    <li class="more"><a href="{{ $node.RelPermalink }}">All {{ len $items }} pages</a></li>
+  {{ end }}
+</ul>
+{{ end }}

@@ -46,7 +46,24 @@ DEFAULT_MAX_MINOR = 5
 VERSIONED_DROP = ("url", "aliases")
 TEXT_SUFFIXES = {".md", ".html"}
 
-_FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
+# A fence line (CommonMark): 3+ backticks or tildes, indented at most 3 spaces.
+# An opening backtick fence has no backtick after it (else the line starts
+# with a code span, e.g. ```` ```esm: ````); a closing fence uses the opening
+# character, at least as many times, and nothing but spaces after it.
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+
+
+def _fence_open(line: str) -> str | None:
+    m = _FENCE.match(line.rstrip("\r\n"))
+    if not m or (m.group(1)[0] == "`" and "`" in m.group(2)):
+        return None
+    return m.group(1)
+
+
+def _fence_closes(line: str, fence: str) -> bool:
+    m = _FENCE.match(line.rstrip("\r\n"))
+    return bool(m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence)
+                and not m.group(2).strip())
 _CODE_SPAN = re.compile(r"(`+[^`\n]*`+)")
 # [text](/path   ![alt](/path   [ref]: /path   href="/path"   src='/path'
 _LINK_PATTERNS = [
@@ -78,14 +95,13 @@ def rewrite_links(text: str, project_id: str, skip: set[str] = frozenset(),
     out: list[str] = []
     fence: str | None = None
     for line in text.splitlines(keepends=True):
-        m = _FENCE.match(line)
-        if fence is None and m:
-            fence = m.group(1)[0] * 3
+        if fence is not None:
+            if _fence_closes(line, fence):
+                fence = None
             out.append(line)
             continue
+        fence = _fence_open(line)
         if fence is not None:
-            if m and m.group(1).startswith(fence):
-                fence = None
             out.append(line)
             continue
         parts = _CODE_SPAN.split(line)

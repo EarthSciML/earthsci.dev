@@ -1,0 +1,7 @@
+{{/* Grid modifiers for .doc-shell: whether this page has a sidebar (project
+     pages) and an "on this page" box. */}}
+{{ $v := partial "version-info.html" . }}
+{{ $cls := "" }}
+{{ if not $v.inproject }}{{ $cls = "no-side" }}{{ end }}
+{{ if or (lt (len .Fragments.Identifiers) 2) (not .TableOfContents) }}{{ $cls = printf "%s no-toc" $cls }}{{ end }}
+{{ return $cls }}

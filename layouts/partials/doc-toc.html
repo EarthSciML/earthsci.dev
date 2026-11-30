@@ -1,0 +1,9 @@
+{{/* "On this page" box, for pages with at least two linkable headings. */}}
+{{ if ge (len .Fragments.Identifiers) 2 }}
+  {{ with .TableOfContents }}
+  <aside class="doc-toc" aria-label="On this page">
+    <p class="toc-head">On this page</p>
+    {{ . }}
+  </aside>
+  {{ end }}
+{{ end }}

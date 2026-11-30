@@ -1,0 +1,13 @@
+{{/* Breadcrumbs from the project root down to this page's parent. */}}
+{{ $v := partial "version-info.html" . }}
+{{ if $v.inproject }}
+  {{ $trail := slice }}
+  {{ range .Ancestors.Reverse }}
+    {{ if and (not .IsHome) (ge (len .RelPermalink) (len ($v.root | relURL))) }}{{ $trail = $trail | append . }}{{ end }}
+  {{ end }}
+  {{ if $trail }}
+  <nav class="crumbs" aria-label="Breadcrumbs">
+    {{ range $i, $p := $trail }}{{ if $i }} / {{ end }}<a href="{{ $p.RelPermalink }}">{{ or $p.LinkTitle (path.Base (strings.TrimSuffix "/" $p.RelPermalink) | replaceRE "[-_]+" " " | humanize) }}</a>{{ end }}
+  </nav>
+  {{ end }}
+{{ end }}

@@ -3,13 +3,19 @@
 {{/* A literate Lean chapter's landing page (tools/api_docs/extract_lean.py)
      writes its own ordered table of contents, so it gets no automatic page
      list. Module pages use _default/single.html. */}}
-<article class="page"{{ if $vi.indexed }} data-pagefind-body{{ else }} data-pagefind-ignore{{ end }}>
-  <header>
-    <h1>{{ .Title }}</h1>
-    {{ with .Params.description }}<p class="lede">{{ . }}</p>{{ end }}
-  </header>
-  <section class="content">
-    {{ .Content }}
-  </section>
-</article>
+<div class="wrap doc-shell {{ partial "doc-shell-class.html" . }}">
+  {{ if $vi.inproject }}{{ partial "doc-sidebar.html" . }}{{ end }}
+  <article class="page"{{ if $vi.indexed }} data-pagefind-body{{ else }} data-pagefind-ignore{{ end }}>
+    {{ partial "version-banner.html" . }}
+    <header>
+      {{ partial "crumbs.html" . }}
+      <h1>{{ .Title }}</h1>
+      {{ with .Params.description }}<p class="lede{{ if gt (len .) 260 }} lede-long{{ end }}">{{ . }}</p>{{ end }}
+    </header>
+    <section class="content">
+      {{ .Content }}
+    </section>
+  </article>
+  {{ partial "doc-toc.html" . }}
+</div>
 {{ end }}
