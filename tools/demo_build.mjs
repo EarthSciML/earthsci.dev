@@ -49,11 +49,22 @@ function fail(msg) { console.error('demo_build: error:', msg); process.exit(1); 
 function bad(msg) { if (!KEEP_GOING) fail(msg); throw new ExampleError(msg); }
 
 // ---------- config (a small TOML reader for data/demo.toml) ----------
+// A line without its comment: from the first # that is not inside a string.
+function stripComment(line) {
+  let q = '';
+  for (let k = 0; k < line.length; k++) {
+    const c = line[k];
+    if (q) { if (c === '\\' && q === '"') k++; else if (c === q) q = ''; }
+    else if (c === '"' || c === "'") q = c;
+    else if (c === '#') return line.slice(0, k);
+  }
+  return line;
+}
 function readToml(file) {
   const out = {};
   let cur = out;
   for (const raw of fs.readFileSync(file, 'utf8').split('\n')) {
-    const line = raw.replace(/\s+#.*$/, '').trim();
+    const line = stripComment(raw).trim();
     if (!line || line.startsWith('#')) continue;
     let m;
     if ((m = /^\[\[(\w+)\]\]$/.exec(line))) { (out[m[1]] ||= []).push(cur = {}); continue; }
@@ -61,6 +72,7 @@ function readToml(file) {
     if ((m = /^([\w-]+)\s*=\s*(.+)$/.exec(line))) {
       const v = m[2].trim();
       cur[m[1]] = /^["\[].*["\]]$/.test(v) ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : Number(v);
+      if (Number.isNaN(cur[m[1]])) fail(file + ': cannot read the value of ' + m[1] + ': ' + v);
     }
   }
   return out;

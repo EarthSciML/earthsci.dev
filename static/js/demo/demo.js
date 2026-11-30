@@ -61,9 +61,15 @@ const call = (op, args) => { const w = docWorker(); return w.ready.then(() => w.
 // Per example: the pre-built meta.json, the domain shape shown (`variant`),
 // the three sources (of that shape, until edited), whether the reader has
 // edited it, and (once edited) its current canonical .esm text.
-const state = EX.map(() => ({ meta: null, variant: null, src: {}, stale: {}, edited: false, json: null, error: null, loading: null }));
+// An edit not yet read: `dirty` (its format) and `editTimer`; one being read:
+// `applying` (its promise) and `editSeq`. `error`/`errFmt`: why the latest
+// edit could not be read, and its format. `solved`: the last solve of `json`.
+const state = EX.map(() => ({
+  meta: null, variant: null, src: {}, stale: {}, edited: false, json: null, error: null, errFmt: null, loading: null,
+  dirty: null, editTimer: 0, editSeq: 0, applying: null, solved: null,
+}));
 let cur = 0, fmt = 'typst';
-let solveTimer = 0, editTimer = 0, renderSeq = 0, solveSeq = 0, simBusy = false;
+let solveTimer = 0, renderSeq = 0, solveSeq = 0, tabSeq = 0, simBusy = false, simJob = 0;
 
 // ---------- hero ----------
 const player = new FieldPlayer($('[data-field]'), {
@@ -121,6 +127,14 @@ function status(st, text) {
   $('[data-status]').dataset.state = st;
   $('[data-status-text]').textContent = text;
 }
+// The status of an example once nothing is pending.
+function restoreStatus(i) {
+  const st = state[i];
+  if (!st.meta) return;
+  if (!st.edited) status('ok', checkText(st.meta.check));
+  else if (st.error) status('error', st.error);
+  else check(i);
+}
 function checkText(c) {
   return 'Valid · ' + c.equations + ' equations · ' + c.variables + ' variables · ' + c.unit_warnings + ' unit warning' + (c.unit_warnings === 1 ? '' : 's');
 }
@@ -153,20 +167,34 @@ function lines() {
   for (let k = 1; k <= n; k++) s += k + '\n';
   gutter.textContent = s;
 }
+// The editor is read-only while an example loads or a tab switch is pending,
+// so a keystroke never lands in the wrong example or format.
+let selecting = false, switching = false;
+function syncReadOnly() { ed.readOnly = selecting || switching; ed.setAttribute('aria-busy', String(ed.readOnly)); }
 ed.addEventListener('scroll', () => { gutter.scrollTop = ed.scrollTop; });
 ed.addEventListener('input', () => {
   lines();
-  const st = state[cur];
+  const i = cur, st = state[i];
   st.src[fmt] = ed.value;
+  st.dirty = fmt;
   if (!st.edited) { st.edited = true; runState('Starting EarthSciAST…', null); }
   status('busy', docW ? 'Reading your edit…' : 'Starting EarthSciAST…');
   docWorker();
-  clearTimeout(editTimer);
-  editTimer = setTimeout(() => applyEdit(cur, fmt, ed.value), 350);
+  clearTimeout(st.editTimer);
+  st.editTimer = setTimeout(() => flushEdit(i), 350);
 });
 
-async function applyEdit(i, f, text) {
+// Start reading example i's pending edit now; resolves once its latest edit
+// has been read (st.error says whether it could be).
+function flushEdit(i) {
   const st = state[i];
+  clearTimeout(st.editTimer);
+  if (st.dirty) { const f = st.dirty; st.dirty = null; st.applying = applyEdit(i, f, st.src[f]); }
+  return st.applying;
+}
+
+async function applyEdit(i, f, text) {
+  const st = state[i], seq = ++st.editSeq;
   let json;
   try {
     if (f === 'esm') {
@@ -182,16 +210,22 @@ async function applyEdit(i, f, text) {
       json = r.document;
     }
   } catch (err) {
-    st.error = err.message;
-    if (i === cur) status('error', err.message.replace(/^SyntaxError: /, 'JSON: '));
+    if (seq !== st.editSeq) return;
+    st.error = err.message.replace(/^SyntaxError: /, 'JSON: ');
+    st.errFmt = f;
+    if (i === cur) status('error', st.error);
     return;
   }
-  st.error = null;
+  if (seq !== st.editSeq) return;
+  st.error = st.errFmt = null;
   st.json = json;
   for (const k of ['typst', 'markdown']) if (k !== f) st.stale[k] = true;
   if (f !== 'esm') { st.src.esm = JSON.stringify(JSON.parse(json), null, 2) + '\n'; st.stale.esm = false; }
-  if (i !== cur) return;
+  if (i === cur) afterEdit(i);
+}
+async function afterEdit(i) {
   const ok = await check(i);
+  if (i !== cur) return;
   render(i);
   if (ok) scheduleSolve(i, 900);
 }
@@ -264,18 +298,19 @@ function bestVariant(meta) {
   return vs.reduce((b, v) => (Math.abs(ratio(v) - a) < Math.abs(ratio(b) - a) ? v : b));
 }
 // Choose the shape for an unedited example; true when it changed.
+// An edited example keeps its shape (it is chosen here if it has none yet).
 function chooseVariant(i) {
   const st = state[i], v = bestVariant(st.meta);
-  if (st.edited || v === st.variant) return false;
+  if ((st.edited && st.variant) || v === st.variant) return false;
   st.variant = v;
-  st.src = {};
+  if (!st.edited) st.src = {};
   return true;
 }
 async function showFrames(i) {
   const st = state[i], ex = EX[i], v = st.variant;
   const f = await prebuiltFrames(ex.id, v.name + '.png', v.frames);
   if (i !== cur || st.edited || st.variant !== v) return;
-  player.setData(f, ex);
+  player.setData(f, ex, 'cover', [v.frames.lo, v.frames.hi]);
   legendRange(v.frames.lo, v.frames.hi);
   runState('Pre-computed by EarthSciAST' + (v.grid ? ' on a ' + v.grid.NX + ' × ' + v.grid.NY + ' grid' : '') + '. Edit the document to re-run it here.', null);
 }
@@ -285,7 +320,7 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(async () => {
     const i = cur, st = state[i];
-    if (!st.meta || !chooseVariant(i)) return;
+    if (selecting || switching || !st.meta || !chooseVariant(i)) return;
     try {
       setEditor(await source(i, fmt));
       render(i);
@@ -302,32 +337,45 @@ function ownGrid(i) {
   return Object.keys(v.grid).some((k) => !mp[k] || mp[k].default !== v.grid[k]);
 }
 
+// select() bumps solveSeq, so a solve for an example the reader has left
+// never writes to the hero; its result is kept (st.solved) for their return.
 async function solve(i) {
-  const ex = EX[i], st = state[i];
-  if (!st.json) return;
+  const ex = EX[i], st = state[i], json = st.json;
+  if (!json) { if (i === cur) runState('Fix your edit to run it here.', null); return; }
   const seq = ++solveSeq;
+  const live = () => seq === solveSeq && i === cur;
   if (!simW) simW = new EsmWorker();
   else if (simBusy) simW.restart();
-  simBusy = true;
-  runState('Solving your edit in the browser…', 0);
+  simBusy = true; simJob = seq;
+  if (live()) runState('Solving your edit in the browser…', 0);
   try {
     await simW.ready;
     const t0 = performance.now();
-    const r = await simW.call('solve', { json: st.json, tEnd: ex.t_end, frames: ex.frames, field: ex.field, alg: ex.alg }, (p) => { if (seq === solveSeq) runState('Solving your edit in the browser…', p); });
-    if (seq !== solveSeq || i !== cur) return;
-    const { lo, hi } = player.setData(r.field, ex, ownGrid(i) ? 'auto' : 'cover');
-    legendRange(lo, hi);
-    runState('Your edit, solved by EarthSciAST in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s', 1);
+    const r = await simW.call('solve', { json, tEnd: ex.t_end, frames: ex.frames, field: ex.field, alg: ex.alg }, (p) => { if (live()) runState('Solving your edit in the browser…', p); });
+    if (st.json === json) st.solved = { json, field: r.field, fit: ownGrid(i) ? 'auto' : 'cover', secs: (performance.now() - t0) / 1000 };
+    if (live()) showSolved(i);
   } catch (err) {
-    if (seq === solveSeq && err.message !== 'cancelled') runState('Could not simulate: ' + err.message, null);
+    if (live() && err.message !== 'cancelled') runState('Could not simulate: ' + err.message, null);
   } finally {
-    if (seq === solveSeq) simBusy = false;
+    if (simJob === seq) simBusy = false;
   }
+}
+// Show example i's last solve, if it is of its current document.
+function showSolved(i) {
+  const st = state[i], s = st.solved;
+  if (!s || s.json !== st.json) return false;
+  const { lo, hi } = player.setData(s.field, EX[i], s.fit);
+  legendRange(lo, hi);
+  runState('Your edit, solved by EarthSciAST in ' + s.secs.toFixed(1) + ' s', 1);
+  return true;
 }
 
 // ---------- selection ----------
 async function select(i) {
   cur = i;
+  ++tabSeq; switching = false;
+  // Drop a pending or running solve of the example being left.
+  clearTimeout(solveTimer); ++solveSeq;
   const ex = EX[i], st = state[i];
   $$('[data-ex]').forEach((b) => b.setAttribute('aria-selected', String(+b.dataset.ex === i)));
   $('[data-ex-select]').value = String(i);
@@ -337,39 +385,85 @@ async function select(i) {
   $('[data-field-bar]').style.background = cssGradient(ex.cmap);
   $('[data-field-lo]').textContent = $('[data-field-hi]').textContent = $('[data-field-time]').textContent = '';
   updateFilename();
+  player.clear();
+  runState('', null);
+  selecting = true; syncReadOnly();
   status('busy', 'Loading ' + ex.title.toLowerCase() + '…');
   try {
     await load(i);
     if (i !== cur) return;
-    if (!st.edited) { chooseVariant(i); player.clear(); }
+    chooseVariant(i);
+    if (st.edited) {
+      await flushEdit(i);
+      if (i !== cur) return;
+      // An edit that could not be read is shown in the form it was made in.
+      if (st.error && st.errFmt) setFmt(st.errFmt);
+    }
     const frames = st.edited ? null : showFrames(i);
-    setEditor(await source(i, fmt));
+    const f = fmt, text = await source(i, f);
     if (i !== cur) return;
-    if (st.edited) check(i); else status('ok', checkText(st.meta.check));
+    if (f === fmt) setEditor(text); // else a tab switch has shown its own form
+    selecting = false; syncReadOnly();
+    restoreStatus(i);
     render(i);
-    if (st.edited) scheduleSolve(i, 0);
+    if (st.edited && !showSolved(i)) scheduleSolve(i, 0);
     await frames;
   } catch (err) {
     if (i === cur) { status('error', /HTTP 404/.test(err.message) ? 'The demo files have not been built (tools/demo_build.mjs).' : err.message); runState('No animation available', null); }
+  } finally {
+    if (i === cur) { selecting = false; syncReadOnly(); }
   }
 }
 function updateFilename() {
   $('[data-filename]').textContent = EX[cur].id + '.' + EXT[fmt];
 }
+function setFmt(f) {
+  fmt = f;
+  $$('[data-fmt]').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.fmt === f)));
+  updateFilename();
+}
+const FMT_NAME = { typst: 'Typst', markdown: 'Markdown', esm: '.esm JSON' };
 
-root.addEventListener('click', async (e) => {
+// Show the current example in format nf. A pending edit is read first, so
+// the new form includes it; an edit that cannot be read keeps the reader on
+// its tab (the other forms would not include it). The tab changes only once
+// its text is ready; a later click or example supersedes this one.
+async function switchFormat(nf) {
+  const seq = ++tabSeq, i = cur, st = state[i];
+  if (nf === fmt) {
+    // Back to the tab already shown: cancel a pending switch.
+    if (switching) { switching = false; syncReadOnly(); restoreStatus(i); }
+    return;
+  }
+  switching = true; syncReadOnly();
+  try {
+    if (st.edited && (st.dirty || st.applying)) {
+      if (st.dirty) status('busy', 'Reading your edit…');
+      await flushEdit(i);
+      if (seq !== tabSeq) return;
+    }
+    if (st.error) { status('error', 'Fix this before switching to ' + FMT_NAME[nf] + ': ' + st.error); return; }
+    if (!st.meta || !st.variant) { setFmt(nf); return; } // still loading: select() shows it
+    const regenerated = st.stale[nf] && nf !== 'esm';
+    if (regenerated) status('busy', 'Rewriting your edit as ' + FMT_NAME[nf] + '…');
+    const text = await source(i, nf);
+    if (seq !== tabSeq) return;
+    setFmt(nf);
+    setEditor(text);
+    render(i);
+    if (regenerated) status('ok', 'Rewritten by EarthSciAST from your edit. The narrative text stays in the form you edited.');
+  } catch (err) {
+    if (seq === tabSeq) status('error', 'Could not show the ' + FMT_NAME[nf] + ' form: ' + err.message);
+  } finally {
+    if (seq === tabSeq) { switching = false; syncReadOnly(); }
+  }
+}
+
+root.addEventListener('click', (e) => {
   const b = e.target.closest('[data-ex],[data-fmt]');
   if (!b) return;
   if (b.dataset.ex !== undefined) { if (+b.dataset.ex !== cur) select(+b.dataset.ex); return; }
-  fmt = b.dataset.fmt;
-  $$('[data-fmt]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-  updateFilename();
-  const st = state[cur];
-  if (!st.meta) return;
-  const regenerated = st.stale[fmt] && fmt !== 'esm';
-  setEditor(await source(cur, fmt));
-  render(cur);
-  if (regenerated) status('ok', 'Rewritten by EarthSciAST from your edit. The narrative text stays in the form you edited.');
+  switchFormat(b.dataset.fmt);
 });
 $('[data-ex-select]').addEventListener('change', (e) => select(+e.target.value));
 $$('.sw[data-cmap]').forEach((s) => (s.style.background = cssGradient(s.dataset.cmap, 135)));

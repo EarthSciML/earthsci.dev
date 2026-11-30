@@ -75,11 +75,13 @@ function importLink(ref, base) {
 
 const units = (u) => esc(u || '').replace(/\^(-?\d+)/g, '<sup>$1</sup>').replace(/\*/g, '·');
 
-export async function renderMarkdown(el, text, { markdownItUrl, base = '/' } = {}) {
+// eqn: the equation counter, shared with :::template blocks rendered inside
+// this document so their equations continue its numbering.
+export async function renderMarkdown(el, text, { markdownItUrl, base = '/', eqn = { n: 0 } } = {}) {
   const [mdi] = await Promise.all([markdownIt(markdownItUrl), katexReady()]);
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const out = ['<article class="web-doc">'];
-  let i = 0, eqn = 0, prose = [], decls = [];
+  let i = 0, prose = [], decls = [];
 
   const flushProse = () => {
     const t = prose.join('\n').trim();
@@ -160,7 +162,7 @@ export async function renderMarkdown(el, text, { markdownItUrl, base = '/' } = {
       while (i < lines.length && lines[i] !== ':::') body.push(lines[i++]);
       i++;
       const inner = document.createElement('div');
-      await renderMarkdown(inner, body.join('\n'), { markdownItUrl: '', base });
+      await renderMarkdown(inner, body.join('\n'), { markdownItUrl: '', base, eqn });
       out.push('<div class="template"><p class="lbl">' + esc(m[1]) + '</p>' + (a.description ? '<p class="muted">' + inline(a.description, mdi) + '</p>' : '') + inner.querySelector('.web-doc').innerHTML + '</div>');
       continue;
     }
@@ -173,7 +175,7 @@ export async function renderMarkdown(el, text, { markdownItUrl, base = '/' } = {
       const close = lines[i] || '';
       i++;
       const label = (/\{#([\w-]+)\}/.exec(close) || [])[1];
-      out.push('<div class="web-eq"' + (label ? ' id="' + esc(label) + '"' : '') + '><div>' + tex(body.join('\n'), true) + '</div><span class="web-eq-num">(' + (++eqn) + ')</span></div>');
+      out.push('<div class="web-eq"' + (label ? ' id="' + esc(label) + '"' : '') + '><div>' + tex(body.join('\n'), true) + '</div><span class="web-eq-num">(' + (++eqn.n) + ')</span></div>');
       continue;
     }
     if (decls.length && line.trim() === '') { i++; continue; }

@@ -77,10 +77,12 @@ export class FieldPlayer {
   // [time, ...shape]); ex: the example's settings from data/demo.toml.
   // fit: 'cover' fills the canvas (a pre-computed shape chosen for this
   // screen); 'auto' fills it only when the shapes nearly match, else shows the
-  // whole domain centred (a grid size the reader chose).
-  setData(field, ex, fit = 'cover') {
-    let [lo, hi] = robustRange(field.data);
-    if (ex.symmetric) { const m = Math.max(Math.abs(lo), Math.abs(hi)); lo = -m; hi = m; }
+  // whole domain centred (a grid size the reader chose). range: the [lo, hi]
+  // the colour map spans; by default, from the data. Pre-built frames pass
+  // the range they were quantised to, which the legend shows.
+  setData(field, ex, fit = 'cover', range = null) {
+    let [lo, hi] = range || robustRange(field.data);
+    if (!range && ex.symmetric) { const m = Math.max(Math.abs(lo), Math.abs(hi)); lo = -m; hi = m; }
     const nt = field.time.length;
     this.field = { ...field, nt, lo, hi, ex, fit, lut: lut(ex.cmap) };
     this.pos = this.playing ? 0 : nt - 1;
