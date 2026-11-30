@@ -1,6 +1,6 @@
 baseURL = "https://earthsci.dev/"
 languageCode = "en-us"
-title = "EarthSci"
+title = "EarthSciML"
 # No theme: layouts are provided directly under layouts/.
 
 enableRobotsTXT = true
@@ -38,6 +38,9 @@ enableGitInfo = false
     [markup.goldmark.extensions.passthrough.delimiters]
       block = [["\\[", "\\]"], ["$$", "$$"]]
       inline = [["\\(", "\\)"]]
+  [markup.tableOfContents]
+    startLevel = 2
+    endLevel = 3
   [markup.highlight]
     style = "github"
     lineNos = false

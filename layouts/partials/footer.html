@@ -1,6 +1,10 @@
+{{ $v := partial "version-info.html" . }}
 <footer class="site-footer">
-  <p>
-    <a href="{{ site.Params.repoURL }}">EarthSciML</a>
-    &middot; Built {{ now.Format "2006-01-02" }}
-  </p>
+  <div class="wrap">
+    <p>EarthSciML · Literate Earth Science · documentation assembled from {{ len site.Data.projects }} repositories, rebuilt on every change to main.</p>
+    <p>
+      {{ with and $v.inproject (index site.Data.projects $v.id) }}{{ if .sha }}{{ .title }} built from <a href="https://github.com/{{ .repo }}/tree/{{ .sha }}"><code>{{ substr .sha 0 8 }}</code></a> · {{ end }}{{ end }}
+      <a href="{{ site.Params.repoURL }}">GitHub</a> · Built {{ now.Format "2006-01-02" }}
+    </p>
+  </div>
 </footer>

@@ -1,0 +1,36 @@
+{{/* The band at the top of every page of a project: a map strip with the
+     project's name and version picker, then the project's own nav for the
+     version being viewed. Projects may ship a band image as
+     static/band.(webp|jpg|png) in their bundle; otherwise the strip is drawn
+     in CSS. */}}
+{{ $v := partial "version-info.html" . }}
+{{ $p := index site.Data.projects $v.id }}
+{{ $page := . }}
+{{ $img := "" }}
+{{ range slice "webp" "jpg" "png" }}{{ if and (not $img) (fileExists (printf "static/%s/band.%s" $v.id .)) }}{{ $img = printf "%s/band.%s" $v.id . }}{{ end }}{{ end }}
+<section class="project-band" aria-label="{{ $p.title }}">
+  {{ with $img }}<img class="band-img" src="{{ . | relURL }}" alt="" aria-hidden="true">{{ end }}
+  <div class="wrap band-row">
+    <div>
+      <span class="band-kicker lbl">Project</span>
+      <p class="band-title"><a href="{{ $v.root | relURL }}">{{ $p.title }}</a></p>
+      {{ with $p.description }}<p class="band-desc">{{ . }}</p>{{ end }}
+    </div>
+    {{ partial "version.html" . }}
+  </div>
+</section>
+<nav class="project-nav" aria-label="{{ $p.title }}">
+  <div class="wrap">
+    <ul>
+      {{ $rootHref := $v.root | relURL }}
+      <li><a href="{{ $rootHref }}"{{ if eq $page.RelPermalink $rootHref }} aria-current="page"{{ end }}>Overview</a></li>
+      {{ range $v.nav }}
+        {{ $href := .path }}
+        {{ if strings.HasPrefix $href "/" }}{{ $href = strings.TrimPrefix "/" $href | relURL }}
+        {{ else }}{{ $href = printf "%s%s" $v.root $href | relURL }}{{ end }}
+        <li><a href="{{ $href }}"{{ if strings.HasPrefix $page.RelPermalink $href }} aria-current="page"{{ end }}>{{ .title }}</a></li>
+      {{ end }}
+      {{ with $p.repo }}<li><a href="https://github.com/{{ . }}">GitHub</a></li>{{ end }}
+    </ul>
+  </div>
+</nav>

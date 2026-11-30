@@ -1,35 +1,42 @@
-{{/* Site header: project switcher, search, and (inside a project section) that
-     project's own nav for the version being viewed (data/projects/<id>.json, written
-     by tools/assemble.py). */}}
+{{/* Site header: brand, project menu, search, theme toggle. On the home page
+     it sits on the hero map (class on-map). Projects come from
+     data/projects/<id>.json (tools/assemble.py). */}}
 {{ $id := .Section }}
 {{ $projects := slice }}
 {{ range site.Data.projects }}{{ $projects = $projects | append . }}{{ end }}
 {{ $projects = sort $projects "order" }}
-{{ $current := index site.Data.projects $id }}
-{{ $v := partial "version-info.html" . }}
-<header class="site-header">
-  <nav class="site-nav">
-    <a class="brand" href="{{ "" | relURL }}">EarthSci</a>
-    <ul class="nav-links project-switcher">
-      <li><a href="{{ "quickstart/" | relURL }}">Quick start</a></li>
-      {{ range $projects }}
-        <li><a href="{{ printf "%s/" .id | relURL }}"{{ if eq .id $id }} class="active" aria-current="true"{{ end }}>{{ .title }}</a></li>
-      {{ end }}
+{{ $models := index site.Data.projects "models" }}
+<header class="site-header{{ if .IsHome }} on-map{{ end }}">
+  <nav class="wrap site-nav" aria-label="Site">
+    <a class="brand" href="{{ "" | relURL }}"><img src="{{ "img/logo.png" | relURL }}" alt="" width="40" height="40">EarthSciML</a>
+    <ul class="nav-links">
+      <li><a href="{{ "quickstart/" | relURL }}"{{ if eq $id "quickstart" }} aria-current="page"{{ end }}>Quick start</a></li>
+      <li>
+        <details data-dismiss>
+          <summary>Projects</summary>
+          <ul class="menu-panel">
+            {{ range $projects }}
+              <li><a href="{{ printf "%s/" .id | relURL }}"{{ if eq .id $id }} aria-current="true"{{ end }}><span class="mp-name">{{ .title }}</span>{{ with .description }}<span class="mp-desc">{{ . }}</span>{{ end }}</a></li>
+            {{ end }}
+          </ul>
+        </details>
+      </li>
+      {{ with $models }}<li><a href="{{ "models/components/" | relURL }}">Model catalog</a></li>{{ end }}
+      <li><a href="{{ site.Params.repoURL }}">GitHub</a></li>
     </ul>
-    {{ if site.Params.pagefind }}<div id="site-search" class="site-search"></div>{{ end }}
+    {{ if site.Params.pagefind }}<div class="site-search" data-site-search></div>{{ end }}
+    <details class="menu-toggle" data-dismiss>
+      <summary class="icon-btn" aria-label="Menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></summary>
+      <div class="mobile-menu">
+        {{ if site.Params.pagefind }}<div class="mm-search" data-site-search></div>{{ end }}
+        <ul>
+          <li><a href="{{ "quickstart/" | relURL }}">Quick start</a></li>
+          {{ range $projects }}<li class="sub"><a href="{{ printf "%s/" .id | relURL }}">{{ .title }}</a></li>{{ end }}
+          {{ with $models }}<li><a href="{{ "models/components/" | relURL }}">Model catalog</a></li>{{ end }}
+          <li><a href="{{ site.Params.repoURL }}">GitHub</a></li>
+        </ul>
+      </div>
+    </details>
+    <button type="button" class="icon-btn" data-theme-toggle data-mode="system" aria-label="Color theme">{{ partial "theme-icons.html" . }}</button>
   </nav>
-  {{ with $current }}
-    <nav class="project-nav" aria-label="{{ .title }}">
-      <a class="project-title" href="{{ $v.root | relURL }}">{{ .title }}</a>
-      <ul class="nav-links">
-        {{ range $v.nav }}
-          {{ $href := .path }}
-          {{ if strings.HasPrefix $href "/" }}{{ $href = strings.TrimPrefix "/" $href | relURL }}
-          {{ else }}{{ $href = printf "%s%s" $v.root $href | relURL }}{{ end }}
-          <li><a href="{{ $href }}">{{ .title }}</a></li>
-        {{ end }}
-        {{ with .repo }}<li><a href="https://github.com/{{ . }}">GitHub</a></li>{{ end }}
-      </ul>
-    </nav>
-  {{ end }}
 </header>

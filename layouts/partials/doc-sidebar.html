@@ -1,0 +1,18 @@
+{{/* Left navigation for a project page: the page tree of the version being
+     viewed, with the branch holding the current section expanded. Version
+     subtrees (dev/, vX.Y.Z/) under the latest root are not part of the tree.
+     Long sections are capped; the cap links to the section's own listing.
+
+     The tree depends only on the current section, so it is rendered once per
+     section (partialCached) and static/js/site.js marks the current page's
+     link with aria-current. */}}
+{{ $v := partial "version-info.html" . }}
+{{ $root := site.GetPage (strings.TrimSuffix "/" $v.root) }}
+{{ with $root }}
+<details class="doc-side" open data-side>
+  <summary>Contents</summary>
+  <nav aria-label="Pages in this project" data-side-nav>
+    {{ partialCached "doc-tree.html" (dict "node" . "page" $.CurrentSection "depth" 0) $.CurrentSection.RelPermalink }}
+  </nav>
+</details>
+{{ end }}

@@ -1,6 +1,8 @@
-{{/* Version selector and "old/dev version" banner for every page of a project,
-     like Documenter.jl's. Driven by the project's `versions` data (latest +
-     list), which tools/assemble.py derives from the bundle's version trees. */}}
+{{/* Version selector for every page of a project, shown in the project band
+     (partials/project-band.html). Driven by the project's `versions` data
+     (latest + list), which tools/assemble.py derives from the bundle's version
+     trees. The banner for dev/old/pre-release versions is
+     partials/version-banner.html. */}}
 {{ $v := partial "version-info.html" . }}
 {{ if and $v.inproject $v.proj.list }}
   {{ $latest := $v.latest }}
@@ -8,8 +10,8 @@
   {{ $base := printf "/%s/" $v.id }}
   {{ $latestIsRelease := $v.proj.latest_is_release }}
   <div class="doc-version" data-rel="{{ $v.rel }}">
-    <details class="doc-version-picker">
-      <summary>Version: <strong>{{ if eq $v.name "" }}{{ if $latestIsRelease }}latest ({{ $latest }}){{ else }}dev{{ end }}{{ else }}{{ $cur }}{{ end }}</strong></summary>
+    <details class="doc-version-picker" data-dismiss>
+      <summary aria-label="Documentation version">{{ if eq $v.name "" }}{{ if $latestIsRelease }}latest ({{ $latest }}){{ else }}dev{{ end }}{{ else }}{{ $cur }}{{ end }}</summary>
       <ul>
         {{ if $latestIsRelease }}
           <li><a href="{{ $base | relURL }}" data-version="">latest ({{ $latest }})</a></li>
@@ -19,16 +21,6 @@
         {{ end }}
       </ul>
     </details>
-    {{ if and (eq $v.name "dev") $latestIsRelease }}
-      <p class="doc-version-banner" role="note">This is the documentation for the <strong>development</strong> version.
-      For the latest release, see <a href="{{ $base | relURL }}">{{ $latest }}</a>.</p>
-    {{ else if and $v.name (ne $v.name "dev") (strings.Contains $v.name "-") }}
-      <p class="doc-version-banner" role="note">This is the documentation for the <strong>pre-release {{ $v.name }}</strong>.
-      {{ if $latestIsRelease }}For the latest release, see <a href="{{ $base | relURL }}">{{ $latest }}</a>.{{ end }}</p>
-    {{ else if and $v.name (ne $v.name "dev") (ne $v.name $latest) }}
-      <p class="doc-version-banner" role="note">This is the documentation for the <strong>older version {{ $v.name }}</strong>.
-      For the latest release, see <a href="{{ $base | relURL }}">{{ $latest }}</a>.</p>
-    {{ end }}
   </div>
   {{/* Keep the reader on the same page when switching versions where that page
        exists in the other version; otherwise the link goes to the version's root. */}}

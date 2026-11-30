@@ -1,0 +1,18 @@
+{{/* "You are reading dev / an older / a pre-release version" note, shown above
+     the page in every project page that is not the latest release. */}}
+{{ $v := partial "version-info.html" . }}
+{{ if and $v.inproject $v.proj.list }}
+  {{ $latest := $v.latest }}
+  {{ $base := printf "/%s/" $v.id }}
+  {{ $latestIsRelease := $v.proj.latest_is_release }}
+  {{ if and (eq $v.name "dev") $latestIsRelease }}
+    <p class="doc-version-banner" role="note">This is the documentation for the <strong>development</strong> version.
+    For the latest release, see <a href="{{ $base | relURL }}">{{ $latest }}</a>.</p>
+  {{ else if and $v.name (ne $v.name "dev") (strings.Contains $v.name "-") }}
+    <p class="doc-version-banner" role="note">This is the documentation for the <strong>pre-release {{ $v.name }}</strong>.
+    {{ if $latestIsRelease }}For the latest release, see <a href="{{ $base | relURL }}">{{ $latest }}</a>.{{ end }}</p>
+  {{ else if and $v.name (ne $v.name "dev") (ne $v.name $latest) }}
+    <p class="doc-version-banner" role="note">This is the documentation for the <strong>older version {{ $v.name }}</strong>.
+    For the latest release, see <a href="{{ $base | relURL }}">{{ $latest }}</a>.</p>
+  {{ end }}
+{{ end }}

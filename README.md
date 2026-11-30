@@ -16,6 +16,7 @@ follows.
 | Path | Purpose |
 |---|---|
 | `content/` | The home page and quick start (owned here). Project content is assembled into `content/<id>/` at build time and is not committed. |
+| `examples/`, `data/demo.toml`, `tools/demo_build.mjs`, `static/js/demo/` | The home page's live demo: seven self-contained example models (each as Typst and Markdown with the same narrative), their display settings, the build step that pre-computes their pages and animations, and the page script (see DESIGN.md, "Home page demo") |
 | `hugo.toml`, `layouts/`, `static/css/` | The shared theme |
 | `projects.toml` | The projects in the site |
 | `tools/assemble.py`, `tools/bundle.py` | Bundle fetching/assembly and bundle building (tests in `tests/`) |
@@ -31,6 +32,7 @@ follows.
 python3 -m unittest discover -s tests          # tool tests
 python3 tools/assemble.py                      # fetch every project's docs-bundle branch
 python3 tools/assemble.py --local io=/path/to/bundle --only io   # or use a local bundle
+node tools/demo_build.mjs                       # home page demo (needs the EarthSciAST bundle's wasm; Node 18+, typst CLI)
 hugo server                                    # Hugo extended 0.131 or newer
 ```
 

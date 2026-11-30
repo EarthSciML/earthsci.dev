@@ -1,7 +1,114 @@
 {{ define "main" }}
-<article class="page home" data-pagefind-body>
-  <section class="content">
-    {{ .Content }}
+{{/* Home page. The hero is a live map: the selected example model, solved in
+     the browser by EarthSciAST (wasm) and animated. Below it, the demo sheet
+     shows the same document as Typst, Markdown and .esm JSON (all editable,
+     kept in sync by EarthSciAST's lossless document printers/parsers) and
+     renders the source being shown: Typst with typst.ts, Markdown (and the
+     .esm, through its Markdown form) as HTML. Examples and asset locations: data/demo.toml. Script:
+     static/js/demo/. */}}
+{{ $demo := site.Data.demo }}
+{{ $projects := slice }}
+{{ range site.Data.projects }}{{ $projects = $projects | append . }}{{ end }}
+{{ $projects = sort $projects "order" }}
+{{/* The EarthSciAST bundle's browser assets: the latest release's, else dev's. */}}
+{{ $astRoot := "" }}
+{{ range $demo.settings.ast_roots }}{{ if and (not $astRoot) (fileExists (printf "static/%s%s" . $demo.settings.wasm)) }}{{ $astRoot = . }}{{ end }}{{ end }}
+{{ $settings := merge $demo.settings (dict "wasm" (printf "%s%s" $astRoot $demo.settings.wasm) "typst" (printf "%s%s" $astRoot $demo.settings.typst)) }}
+{{ $cfg := dict "settings" $settings "examples" $demo.example "base" ("" | relURL) }}
+
+<div id="demo" class="demo-root">
+  <section class="home-hero" aria-label="Introduction">
+    {{ partial "header.html" . }}
+    <canvas class="hero-field" data-field aria-hidden="true"></canvas>
+    <div class="wrap hero-body">
+      <div>
+        <span class="lbl">EarthSciML</span>
+        <h1>Literate Earth Science</h1>
+        <p class="hero-sub">Write a model the way you would write the paper: equations, units, grids and tests, in Typst or Markdown prose. EarthSciML checks the document, compiles it to one portable <code>.esm</code> file, and simulates it from Julia, Python and Rust, or in this page.</p>
+        <div class="ctas"><a class="btn primary" href="{{ "quickstart/" | relURL }}">Quick start</a><a class="btn" href="{{ "models/components/" | relURL }}">Model catalog</a></div>
+      </div>
+      <aside class="legend" aria-label="Map legend" aria-live="polite">
+        <span class="lt" data-ex-title></span>
+        <div><span data-field-label></span><div class="cbar" data-field-bar></div><div class="ends"><span data-field-lo></span><span data-field-hi></span></div></div>
+        <div class="meta-row"><span data-ex-tagline></span><span class="time" data-field-time></span></div>
+        <input class="scrub" type="range" min="0" max="0" value="0" step="1" data-scrub aria-label="Simulation time" disabled>
+        <div class="run-state">
+          <button type="button" class="pp" data-playpause aria-label="Pause animation"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path data-pp-icon d="M3 2h2v8H3zM7 2h2v8H7z" fill="currentColor"/></svg></button>
+          <span data-run-text>Loading…</span>
+          <span class="progress"><i data-run-progress></i></span>
+        </div>
+      </aside>
+    </div>
   </section>
-</article>
+
+  <div class="wrap">
+    <section class="sheet demo-sheet" aria-label="Live model document">
+      <div class="keycol">
+        <div class="head lbl">Example systems</div>
+        <div class="ex-list" data-ex-list role="tablist" aria-label="Example model">
+          {{ range $i, $e := $demo.example }}
+            <button type="button" role="tab" class="ex-item" data-ex="{{ $i }}" aria-selected="{{ if eq $i 0 }}true{{ else }}false{{ end }}"><span class="sw" data-cmap="{{ $e.cmap }}"></span><span class="ex-title">{{ $e.title }}</span><span class="ex-tag">{{ $e.tagline }}</span></button>
+          {{ end }}
+        </div>
+        <select class="ex-select" data-ex-select aria-label="Example model">
+          {{ range $i, $e := $demo.example }}<option value="{{ $i }}">{{ $e.title }} · {{ $e.tagline }}</option>{{ end }}
+        </select>
+      </div>
+      <div class="col src">
+        <div class="colhead">
+          <div class="seg" role="tablist" aria-label="Source format"><button type="button" role="tab" data-fmt="typst" aria-selected="true">Typst</button><button type="button" role="tab" data-fmt="markdown" aria-selected="false">Markdown</button><button type="button" role="tab" data-fmt="esm" aria-selected="false">.esm</button></div>
+          <span class="filename" data-filename></span>
+        </div>
+        <div class="editor"><div class="ed-wrap"><pre class="ed-gutter" data-gutter aria-hidden="true"></pre><textarea id="demo-editor" data-editor spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Model source"></textarea></div></div>
+        <div class="status" data-status data-state="busy" aria-live="polite"><span class="dot"></span><span data-status-text>Loading…</span></div>
+      </div>
+      <div class="col out">
+        <div class="colhead"><span class="lbl" style="color:var(--muted)" data-doc-label>Rendered with Typst</span></div>
+        <div class="doc-scroll" data-doc><p class="loading">Loading…</p></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="topo">
+  <section class="wrap home-sec">
+    <span class="lbl" style="color:var(--teal)">How it works</span>
+    <h2>From prose to simulation</h2>
+    <p class="intro">A model is a document, not a program. The same file is the methods section, the test suite and the simulation input.</p>
+    <ol class="route">
+      <li><h3>Write</h3><p>Declare variables with units where you introduce them, pick a grid and discretization rules, and write equations in LaTeX or Typst math.</p></li>
+      <li><h3>Check</h3><p>Every name resolved, every unit balanced, every inline test run, giving a validated <code>.esm</code> file.</p></li>
+      <li><h3>Run</h3><p>Couple it with catalog components and simulate it from Julia, Python or Rust, or read and transform it from TypeScript and Go.</p></li>
+    </ol>
+  </section>
+  <section class="wrap home-sec">
+    <span class="lbl" style="color:var(--teal)">Key</span>
+    <h2>The projects</h2>
+    <p class="intro">Six libraries share one format. Everything builds on EarthSciAST.</p>
+    <ul class="key">
+      {{ range $i, $p := $projects }}
+        <li><a href="{{ printf "%s/" $p.id | relURL }}"><span class="mk">{{ partial "project-glyph.html" $i }}</span><span class="pn">{{ $p.title }}</span>{{ with $p.description }}<p>{{ . }}</p>{{ end }}</a></li>
+      {{ end }}
+    </ul>
+  </section>
+  <section class="wrap paths">
+    <div class="path"><h3>For modelers</h3><p>Start from a working model and change it.</p>
+      <ul>
+        <li><a href="{{ "quickstart/" | relURL }}">Quick start</a></li>
+        <li><a href="{{ "models/components/" | relURL }}">Browse the model catalog</a></li>
+        <li><a href="{{ "discretizations/grids/" | relURL }}">Grids and discretizations</a></li>
+        <li><a href="{{ "io/" | relURL }}">Load input data</a></li>
+      </ul></div>
+    <div class="path"><h3>For developers</h3><p>Read, transform and run .esm from your own code.</p>
+      <div class="langs"><span>Julia</span><span>Python</span><span>Rust</span><span>TypeScript</span><span>Go</span></div>
+      <ul>
+        <li><a href="{{ "ast/generated/api/" | relURL }}">API reference</a></li>
+        <li><a href="{{ "ast/file-structure/" | relURL }}">The .esm format</a></li>
+        <li><a href="{{ "ast/generated/document-formats/" | relURL }}">Document formats</a></li>
+      </ul></div>
+  </section>
+</div>
+
+<script type="application/json" id="demo-config">{{ $cfg | jsonify | safeJS }}</script>
+<script type="module" src="{{ "js/demo/demo.js" | relURL }}"></script>
 {{ end }}

@@ -1,14 +1,20 @@
 {{ define "main" }}
-{{ $apiv := partial "version-info.html" . }}
+{{ $vi := partial "version-info.html" . }}
 {{/* Generated API reference sections write their own index content, so this
      list layout shows it without the default automatic page list. */}}
-<article class="page"{{ if $apiv.indexed }} data-pagefind-body{{ else }} data-pagefind-ignore{{ end }}>
-  <header>
-    <h1>{{ .Title }}</h1>
-    {{ with .Params.description }}<p class="lede">{{ . }}</p>{{ end }}
-  </header>
-  <section class="content">
-    {{ .Content }}
-  </section>
-</article>
+<div class="wrap doc-shell {{ partial "doc-shell-class.html" . }}">
+  {{ if $vi.inproject }}{{ partial "doc-sidebar.html" . }}{{ end }}
+  <article class="page"{{ if $vi.indexed }} data-pagefind-body{{ else }} data-pagefind-ignore{{ end }}>
+    {{ partial "version-banner.html" . }}
+    <header>
+      {{ partial "crumbs.html" . }}
+      <h1>{{ .Title }}</h1>
+      {{ with .Params.description }}<p class="lede{{ if gt (len .) 260 }} lede-long{{ end }}">{{ . }}</p>{{ end }}
+    </header>
+    <section class="content">
+      {{ .Content }}
+    </section>
+  </article>
+  {{ partial "doc-toc.html" . }}
+</div>
 {{ end }}
